@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flexbox 小汽車闖關遊戲</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght=400;600;800;900&family=Fira+Code:wght@400;500&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a; /* 沉浸式深色背景 */
+            color: #f8fafc;
+            overflow-x: hidden;
+        }
+
+        /* 遊戲專屬 3D 按鈕樣式 */
+        .btn-3d {
+            transition: all 0.1s cubic-bezier(0.4, 0, 0.2, 1);
+            border-bottom-width: 4px;
+        }
+        .btn-3d:active {
+            transform: translateY(4px);
+            border-bottom-width: 0px;
+            margin-bottom: 4px; /* 補償高度，避免版面跳動 */
+        }
+
+        /* 平滑移動動畫 */
+        .smooth-move {
+            transition: all 0.5s cubic-bezier(0.34, 1.56, 0.64, 1); /* 帶有彈性的移動 */
+        }
+
+        /* 讓小車有待機浮動感 */
+        @keyframes hover-bob {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-3px); }
+        }
+        .car-idle {
+            animation: hover-bob 3s ease-in-out infinite;
+        }
+
+        /* Q版背景裝飾物的搖擺動畫 */
+        @keyframes sway {
+            0%, 100% { transform: rotate(-5deg); }
+            50% { transform: rotate(5deg); }
+        }
+        .sway {
+            animation: sway 3s ease-in-out infinite;
+            transform-origin: bottom center;
+        }
+
+        /* 自訂滾動條 (科技終端機風格) */
+        .custom-scrollbar::-webkit-scrollbar { width: 8px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); border-radius: 8px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #3b82f6; border-radius: 8px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #60a5fa; }
+
+        /* 程式碼編輯器字體 */
+        .font-code { font-family: 'Fira Code', monospace; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- 背景裝飾光暈 -->
+    <div class="fixed top-[-20%] left-[-10%] w-[50%] h-[50%] bg-indigo-600/20 rounded-full blur-[120px] pointer-events-none"></div>
+    <div class="fixed bottom-[-20%] right-[-10%] w-[50%] h-[50%] bg-emerald-600/20 rounded-full blur-[120px] pointer-events-none"></div>
+
+    <main class="flex-1 flex flex-col lg:flex-row gap-6 p-4 lg:p-6 max-w-[1600px] mx-auto w-full relative z-10">
+        
+        <!-- ================= 左側：控制台 (HUD) ================= -->
+        <section class="w-full lg:w-[450px] xl:w-[500px] flex flex-col gap-5 shrink-0">
+            
+            <!-- 標題與關卡指示 -->
+            <header class="bg-slate-800/80 backdrop-blur-md rounded-2xl p-6 border border-slate-700 shadow-xl flex flex-col gap-4">
+                <div class="flex justify-between items-center">
+                    <h1 class="text-2xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-500 flex items-center gap-2">
+                        <span class="text-3xl filter drop-shadow-md">🏎️</span> Flex 駕駛班
+                    </h1>
+                    <div id="level-badge" class="bg-blue-500/10 border border-blue-400/30 text-blue-400 font-bold px-3 py-1.5 rounded-lg text-sm shadow-[0_0_10px_rgba(59,130,246,0.2)]">
+                        LEVEL 1 / 5
+                    </div>
+                </div>
+                
+                <div class="space-y-2">
+                    <h2 id="level-title" class="text-xl font-bold text-slate-100">載入中...</h2>
+                    <p id="level-description" class="text-slate-400 text-sm leading-relaxed"></p>
+                </div>
+            </header>
+
+            <!-- 終端機風格程式碼編輯器 -->
+            <div class="flex-1 flex flex-col bg-[#0d1117] rounded-2xl border border-slate-700 shadow-2xl overflow-hidden relative">
+                <!-- Mac 風格標題列 -->
+                <div class="bg-slate-800/50 border-b border-slate-700 px-4 py-3 flex items-center justify-between select-none">
+                    <div class="flex gap-2">
+                        <div class="w-3 h-3 rounded-full bg-rose-500 shadow-inner"></div>
+                        <div class="w-3 h-3 rounded-full bg-amber-500 shadow-inner"></div>
+                        <div class="w-3 h-3 rounded-full bg-emerald-500 shadow-inner"></div>
+                    </div>
+                    <span class="text-xs font-code text-slate-500">style.css</span>
+                </div>
+                
+                <!-- 編輯區 -->
+                <div class="p-5 flex-1 flex flex-col relative">
+                    <div class="text-blue-400 font-code text-sm mb-2">#playground <span class="text-slate-300">{</span></div>
+                    <div class="flex flex-1">
+                        <!-- 行號 -->
+                        <div class="text-slate-600 font-code text-sm pr-4 text-right w-8 select-none leading-relaxed">
+                            1<br>2<br>3<br>4<br>5
+                        </div>
+                        <!-- 輸入框 -->
+                        <textarea id="css-input" 
+                                  class="bg-transparent text-emerald-300 font-code text-[15px] w-full focus:outline-none resize-none custom-scrollbar leading-relaxed" 
+                                  placeholder="/* 啟動引擎，輸入 Flexbox 語法 */&#10;display: flex;"
+                                  spellcheck="false"></textarea>
+                    </div>
+                    <div class="text-slate-300 font-code text-sm mt-2">}</div>
+                </div>
+            </div>
+
+            <!-- 動作按鈕 -->
+            <div class="grid grid-cols-2 gap-4">
+                <button id="hint-btn" class="btn-3d bg-slate-700 hover:bg-slate-600 border-slate-900 text-slate-200 font-bold py-3.5 px-4 rounded-xl shadow-lg flex justify-center items-center gap-2 transition-colors">
+                    <span>💡</span> 呼叫導航
+                </button>
+                <button id="check-btn" class="btn-3d bg-gradient-to-r from-emerald-500 to-emerald-400 hover:from-emerald-400 hover:to-emerald-300 border-emerald-700 text-slate-900 font-black py-3.5 px-4 rounded-xl shadow-[0_0_15px_rgba(16,185,129,0.4)] flex justify-center items-center gap-2 transition-all">
+                    <span>🏁</span> 檢查停車
+                </button>
+            </div>
+
+            <!-- 提示訊息面板 -->
+            <div id="hint-box" class="hidden bg-indigo-900/50 border border-indigo-500/30 rounded-xl p-4 text-sm text-indigo-200 transition-all">
+                <div class="font-bold mb-1.5 flex items-center gap-2 text-indigo-300">
+                    <span class="animate-pulse">📡</span> 導航提示：
+                </div>
+                <p id="hint-text" class="leading-relaxed"></p>
+            </div>
+        </section>
+
+        <!-- ================= 右側：遊戲視覺區 ================= -->
+        <section class="flex-1 min-h-[500px] lg:min-h-0 bg-slate-900 rounded-3xl border-8 border-slate-800 shadow-2xl relative overflow-hidden flex flex-col group">
+            
+            <!-- 頂部路燈裝飾 -->
+            <div class="absolute top-0 inset-x-0 h-32 bg-gradient-to-b from-cyan-500/10 to-transparent pointer-events-none z-10"></div>
+
+            <!-- 內部競技場區域 (結合 Q 版背景層) -->
+            <div class="flex-1 relative m-4 md:m-8 rounded-2xl border-4 border-slate-700/80 shadow-[0_0_30px_rgba(0,0,0,0.6)] overflow-hidden flex flex-col justify-center bg-slate-800">
+                
+                <!-- ★ Q版動態背景層 ★ -->
+                <div id="bg-layer" class="absolute inset-0 z-0 pointer-events-none transition-opacity duration-500">
+                    <!-- 由 JS 動態注入該關卡的背景 HTML -->
+                </div>
+
+                <!-- 1. 目標停車格層 (不可點擊、始終使用正解 CSS) -->
+                <div id="target-layer" class="absolute inset-0 p-4 sm:p-8 pointer-events-none z-10">
+                    <!-- 由 JS 生成 -->
+                </div>
+
+                <!-- 2. 真實小汽車層 (玩家操作層) -->
+                <div id="cars-layer" class="absolute inset-0 p-4 sm:p-8 z-20 smooth-move">
+                    <!-- 由 JS 生成 -->
+                </div>
+
+            </div>
+            
+            <!-- 底部裝飾區域 -->
+            <div class="h-6 bg-slate-800 border-t border-slate-700 flex items-center justify-center gap-8 px-4 opacity-50">
+                <div class="w-16 h-1 bg-yellow-500/20 rounded-full"></div>
+                <div class="w-16 h-1 bg-yellow-500/20 rounded-full"></div>
+                <div class="w-16 h-1 bg-yellow-500/20 rounded-full"></div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 精緻化互動狀態回饋模組 Modal -->
+    <div id="status-modal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div class="bg-slate-800 rounded-3xl p-8 max-w-sm w-full text-center shadow-[0_0_40px_rgba(0,0,0,0.5)] border border-slate-700 scale-95 transition-all duration-300 relative overflow-hidden" id="modal-card">
+            
+            <!-- 背景光暈裝飾 -->
+            <div id="modal-glow" class="absolute top-0 left-1/2 -translate-x-1/2 w-32 h-32 bg-emerald-500/30 rounded-full blur-[40px] pointer-events-none"></div>
+
+            <div id="modal-icon" class="text-7xl mb-6 relative z-10 filter drop-shadow-lg">🏆</div>
+            <h3 id="modal-title" class="text-2xl font-black text-white mb-3 relative z-10">太棒了！</h3>
+            <p id="modal-message" class="text-slate-300 text-[15px] mb-8 relative z-10 leading-relaxed"></p>
+            
+            <button id="modal-btn" class="w-full btn-3d bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-900 border-emerald-700 font-black py-4 rounded-xl text-lg relative z-10">
+                繼續下一關 ➔
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // 定義 5 個經典關卡 (含專屬 Q 版背景 HTML)
+        const levels = [
+            {
+                id: 1,
+                title: "關卡 1：啟動引擎！",
+                description: "小汽車預設是垂直堆疊的（Block）。請使用 <code>display: flex;</code> 將它們轉化為<strong class='text-cyan-400'>橫向水平排列</strong>，送入車格！",
+                carsCount: 3,
+                hint: "輸入魔法咒語 <code>display: flex;</code>，啟動 Flexbox 引擎！這會讓子元素預設變成水平橫排。",
+                targetStyles: "display: flex;",
+                successMessage: "引擎順利發動！小汽車完美停進停車格啦！",
+                bgHTML: `
+                    <div class="absolute inset-0 bg-[#bbf7d0]">
+                        <!-- 橫向道路 -->
+                        <div class="absolute top-3 left-4 right-4 h-28 sm:h-32 bg-[#94a3b8] rounded-3xl border-[6px] border-[#cbd5e1] shadow-inner"></div>
+                        <!-- Q版裝飾物 -->
+                        <div class="absolute top-36 left-12 text-5xl sway">🌳</div>
+                        <div class="absolute top-48 right-16 text-4xl sway" style="animation-delay: 0.5s">🌻</div>
+                        <div class="absolute bottom-6 left-1/3 text-6xl sway" style="animation-delay: 1s">🏡</div>
+                    </div>
+                `
+            },
+            {
+                id: 2,
+                title: "關卡 2：靠中行駛",
+                description: "道路寬敞，請讓小汽車在縱向上<strong class='text-cyan-400'>水平置中</strong>，對齊畫面中央的停車位！",
+                carsCount: 3,
+                hint: "先寫 <code>display: flex;</code>，然後加入 <code>justify-content: center;</code> 控制主軸的對齊位置。",
+                targetStyles: "display: flex; justify-content: center;",
+                successMessage: "小汽車安全地行駛在道路正中央，完美過關！",
+                bgHTML: `
+                    <div class="absolute inset-0 bg-[#86efac]">
+                        <!-- 橫向道路 (置於頂部，與 Level 1 位置相同，讓水平置中的小汽車完美停在道路正上方) -->
+                        <div class="absolute top-3 left-4 right-4 h-28 sm:h-32 bg-[#94a3b8] rounded-3xl border-[6px] border-[#cbd5e1] shadow-inner"></div>
+                        <div class="absolute top-16 left-4 right-4 h-1 border-t-2 border-dashed border-white/40"></div>
+                        <!-- 中央停靠區指示標誌 -->
+                        <div class="absolute top-32 left-1/2 -translate-x-1/2 bg-emerald-700/20 px-4 py-1.5 rounded-full border border-emerald-500/30 text-xs text-emerald-800 font-bold flex items-center gap-1">
+                            <span>📍</span> 中央停靠區
+                        </div>
+                        <!-- Q版裝飾物 -->
+                        <div class="absolute top-36 left-8 text-5xl sway">🌲</div>
+                        <div class="absolute top-36 right-8 text-5xl sway" style="animation-delay: 0.3s">🌳</div>
+                        <div class="absolute bottom-6 left-1/4 text-5xl sway" style="animation-delay: 0.6s">🌻</div>
+                        <div class="absolute bottom-6 right-1/4 text-5xl sway" style="animation-delay: 0.9s">🌷</div>
+                    </div>
+                `
+            },
+            {
+                id: 3,
+                title: "關卡 3：過橋對齊",
+                description: "車道偏上了，請開啟彈性排版，並將所有小汽車在交叉軸上<strong class='text-cyan-400'>垂直置中</strong>對齊。",
+                carsCount: 3,
+                hint: "在 <code>display: flex;</code> 下，使用 <code>align-items: center;</code> 來控制交叉軸（預設為上下垂直）的對齊。",
+                targetStyles: "display: flex; align-items: center;",
+                successMessage: "精準對齊！小汽車順利通過橋樑中央！",
+                bgHTML: `
+                    <div class="absolute inset-0 bg-[#a7f3d0]">
+                        <!-- 縱向河流 -->
+                        <div class="absolute top-0 bottom-0 left-6 w-32 sm:w-40 bg-[#7dd3fc]"></div>
+                        <!-- 橫向木橋 -->
+                        <div class="absolute top-1/4 bottom-1/4 left-4 right-10 bg-[#a8a29e] rounded-2xl shadow-[0_10px_20px_rgba(0,0,0,0.3)] flex flex-col justify-between p-3 border-y-8 border-[#78716c]">
+                            <div class="w-full h-3 bg-black/10 rounded-full"></div>
+                            <div class="w-full h-3 bg-black/10 rounded-full"></div>
+                        </div>
+                        <!-- Q版裝飾物 -->
+                        <div class="absolute top-10 left-16 text-5xl animate-bounce">🦆</div>
+                        <div class="absolute bottom-12 left-20 text-4xl">⛵</div>
+                        <div class="absolute top-10 right-16 text-6xl sway" style="animation-delay: 0.2s">🌴</div>
+                    </div>
+                `
+            },
+            {
+                id: 4,
+                title: "關卡 4：單行直排",
+                description: "前方車道縮減，請更改主軸方向為<strong class='text-cyan-400'>垂直向下 (column)</strong>，讓汽車一輛接一輛排隊直行！",
+                carsCount: 3,
+                hint: "使用 <code>flex-direction: column;</code> 來改變彈性盒子的軸線方向，讓排列從橫向變成直向。",
+                targetStyles: "display: flex; flex-direction: column;",
+                successMessage: "隊形變換成功！小汽車排成單行直排順利通過！",
+                bgHTML: `
+                    <div class="absolute inset-0 bg-[#fde047]">
+                        <!-- 左側窄道 -->
+                        <div class="absolute top-4 bottom-4 left-4 w-24 sm:w-32 bg-[#d6d3d1] rounded-3xl border-[6px] border-[#a8a29e] shadow-inner"></div>
+                        <!-- Q版裝飾物 -->
+                        <div class="absolute top-12 right-16 text-7xl sway">🌵</div>
+                        <div class="absolute bottom-24 right-1/4 text-6xl sway" style="animation-delay: 0.5s">🐪</div>
+                        <div class="absolute bottom-6 right-8 text-5xl sway" style="animation-delay: 0.8s">🏜️</div>
+                    </div>
+                `
+            },
+            {
+                id: 5,
+                title: "關卡 5：立體停車場",
+                description: "來了 10 輛車！這個區域寬度只夠停 2 輛。請啟用<strong class='text-cyan-400'>自動換行</strong>，讓車輛自動排成 5 排，不要擠出邊界！",
+                carsCount: 10,
+                hint: "加入 <code>flex-wrap: wrap;</code>。當寬度不夠塞下新車時，它們就會自動換到下一行乖乖排好喔！",
+                targetStyles: "display: flex; flex-wrap: wrap;",
+                successMessage: "太神啦！10 輛車自動換行停妥。恭喜你通關所有測驗，成為 Flexbox 駕駛大師！",
+                bgHTML: `
+                    <div class="absolute inset-0 bg-[#cbd5e1] border-[12px] border-[#94a3b8]">
+                        <!-- 大型停車場標線 -->
+                        <div class="absolute inset-4 border-[6px] border-dashed border-[#eab308]/60 rounded-xl"></div>
+                        <!-- Q版裝飾物 (避開中央) -->
+                        <div class="absolute top-2 right-4 text-5xl sway">🏢</div>
+                        <div class="absolute bottom-2 left-4 text-5xl sway" style="animation-delay: 0.3s">🚧</div>
+                        <div class="absolute top-1/2 right-2 text-5xl sway" style="animation-delay: 0.6s">🚥</div>
+                    </div>
+                `
+            }
+        ];
+
+        let currentLevelIndex = 0;
+
+        // DOM 元素綁定
+        const levelBadge = document.getElementById('level-badge');
+        const levelTitle = document.getElementById('level-title');
+        const levelDescription = document.getElementById('level-description');
+        const bgLayer = document.getElementById('bg-layer');
+        const targetLayer = document.getElementById('target-layer');
+        const carsLayer = document.getElementById('cars-layer');
+        const cssInput = document.getElementById('css-input');
+        const checkBtn = document.getElementById('check-btn');
+        const hintBtn = document.getElementById('hint-btn');
+        const hintBox = document.getElementById('hint-box');
+        const hintText = document.getElementById('hint-text');
+
+        // Modal DOM
+        const statusModal = document.getElementById('status-modal');
+        const modalCard = document.getElementById('modal-card');
+        const modalIcon = document.getElementById('modal-icon');
+        const modalTitle = document.getElementById('modal-title');
+        const modalMessage = document.getElementById('modal-message');
+        const modalBtn = document.getElementById('modal-btn');
+        const modalGlow = document.getElementById('modal-glow');
+
+        function loadLevel(index) {
+            const level = levels[index];
+
+            // 更新 HUD 資訊
+            levelBadge.textContent = `LEVEL ${level.id} / ${levels.length}`;
+            levelTitle.textContent = level.title;
+            levelDescription.innerHTML = level.description;
+
+            // 重設編輯器與提示
+            cssInput.value = '';
+            hintBox.classList.add('hidden');
+
+            // 載入該關卡的 Q版動態背景
+            bgLayer.style.opacity = '0';
+            setTimeout(() => {
+                bgLayer.innerHTML = level.bgHTML;
+                bgLayer.style.opacity = '1';
+            }, 150);
+
+            // 第五關特殊寬度設定：每排只容納兩台車
+            const isLevel5 = level.id === 5;
+            const widthClass = isLevel5 ? 'w-[calc(50%-12px)] sm:w-[calc(50%-16px)]' : 'w-16 sm:w-20';
+            const heightClass = 'h-12 sm:h-16';
+
+            // 1. 渲染「目標停車格」 (底層半透明框)
+            targetLayer.style.cssText = level.targetStyles;
+            targetLayer.innerHTML = '';
+            for (let i = 0; i < level.carsCount; i++) {
+                const slot = document.createElement('div');
+                // 修改停車格樣式使其在亮色背景上更清楚
+                slot.className = `${widthClass} ${heightClass} border-[3px] border-dashed border-white/80 rounded-xl flex items-center justify-center bg-black/10 m-1.5 sm:m-2 text-2xl filter drop-shadow-md select-none smooth-move transition-all backdrop-blur-sm`;
+                slot.innerHTML = '🅿️';
+                targetLayer.appendChild(slot);
+            }
+
+            // 2. 渲染「真實小汽車」 (頂層玩家操作區)
+            carsLayer.style.cssText = ''; 
+            carsLayer.innerHTML = '';
+            for (let i = 0; i < level.carsCount; i++) {
+                const carContainer = document.createElement('div');
+                carContainer.className = `${widthClass} ${heightClass} m-1.5 sm:m-2 smooth-move transition-all relative flex items-center justify-center`;
+                
+                // 車輛本體加上待機動畫
+                const car = document.createElement('div');
+                car.className = `w-full h-full bg-gradient-to-b from-rose-400 to-rose-600 rounded-xl flex items-center justify-center text-3xl shadow-[0_10px_20px_rgba(0,0,0,0.4)] border border-rose-300/50 select-none car-idle relative`;
+                car.innerHTML = '🏎️';
+                
+                // 車頭燈特效
+                const light1 = document.createElement('div');
+                light1.className = 'absolute top-1 right-2 w-2 h-2 bg-yellow-200 rounded-full shadow-[0_0_10px_#fef08a] animate-pulse';
+                const light2 = document.createElement('div');
+                light2.className = 'absolute bottom-1 right-2 w-2 h-2 bg-yellow-200 rounded-full shadow-[0_0_10px_#fef08a] animate-pulse';
+                
+                car.appendChild(light1);
+                car.appendChild(light2);
+                carContainer.appendChild(car);
+                carsLayer.appendChild(carContainer);
+            }
+        }
+
+        // 監聽 CSS 輸入並即時預覽
+        cssInput.addEventListener('input', function() {
+            try {
+                carsLayer.style.cssText = this.value;
+            } catch (e) {}
+        });
+
+        // 提示按鈕功能
+        hintBtn.addEventListener('click', () => {
+            const level = levels[currentLevelIndex];
+            hintText.innerHTML = level.hint;
+            hintBox.classList.remove('hidden');
+        });
+
+        function showModal(success, title, msg, btnText) {
+            modalIcon.textContent = success ? '🏆' : '💥';
+            modalTitle.textContent = title;
+            modalTitle.className = `text-2xl font-black mb-3 relative z-10 ${success ? 'text-emerald-400' : 'text-rose-400'}`;
+            modalMessage.innerHTML = msg;
+            modalBtn.textContent = btnText;
+            
+            // 根據成功失敗切換背景光暈與按鈕顏色
+            if (success) {
+                modalGlow.className = "absolute top-0 left-1/2 -translate-x-1/2 w-48 h-48 bg-emerald-500/20 rounded-full blur-[50px] pointer-events-none";
+                modalBtn.className = "w-full btn-3d bg-gradient-to-r from-emerald-500 to-emerald-400 hover:from-emerald-400 hover:to-emerald-300 text-slate-900 border-emerald-700 font-black py-4 rounded-xl text-lg relative z-10";
+            } else {
+                modalGlow.className = "absolute top-0 left-1/2 -translate-x-1/2 w-48 h-48 bg-rose-500/20 rounded-full blur-[50px] pointer-events-none";
+                modalBtn.className = "w-full btn-3d bg-slate-700 hover:bg-slate-600 border-slate-900 text-white font-black py-4 rounded-xl text-lg relative z-10";
+            }
+
+            statusModal.classList.remove('hidden');
+            setTimeout(() => {
+                modalCard.classList.remove('scale-95');
+                modalCard.classList.add('scale-100');
+            }, 10);
+        }
+
+        function closeModal() {
+            modalCard.classList.remove('scale-100');
+            modalCard.classList.add('scale-95');
+            setTimeout(() => {
+                statusModal.classList.add('hidden');
+            }, 300);
+        }
+
+        // 檢查停車狀態按鈕邏輯
+        checkBtn.addEventListener('click', () => {
+            const level = levels[currentLevelIndex];
+            const cars = carsLayer.children;
+            const slots = targetLayer.children;
+            let allMatch = true;
+            
+            // 允許的像素誤差值 (容錯率提高，提升遊戲體驗)
+            const tolerance = 8; 
+
+            // 雙層比對邏輯：檢查每一輛車是否重疊對應的停車格
+            for (let i = 0; i < cars.length; i++) {
+                const carRect = cars[i].getBoundingClientRect();
+                const slotRect = slots[i].getBoundingClientRect();
+
+                const carCenterX = carRect.left + carRect.width / 2;
+                const carCenterY = carRect.top + carRect.height / 2;
+                const slotCenterX = slotRect.left + slotRect.width / 2;
+                const slotCenterY = slotRect.top + slotRect.height / 2;
+
+                if (Math.abs(carCenterX - slotCenterX) > tolerance || 
+                    Math.abs(carCenterY - slotCenterY) > tolerance) {
+                    allMatch = false;
+                    break;
+                }
+            }
+
+            // 防呆檢測：確認玩家至少有寫 display: flex
+            const isFlexEnabled = window.getComputedStyle(carsLayer).display === 'flex';
+
+            if (allMatch && isFlexEnabled) {
+                // 通關
+                if (currentLevelIndex === levels.length - 1) {
+                    showModal(true, "Flexbox 大師！", level.successMessage, "重新挑戰一輪 ↺");
+                } else {
+                    showModal(true, "完美入庫！", level.successMessage, "前往下一關 ➔");
+                }
+            } else {
+                // 失敗
+                showModal(false, "發生擦撞啦！", "小汽車似乎沒有停在白色的虛線停車格內。<br>請檢查 CSS 語法是否輸入正確，或是少寫了什麼屬性喔！", "返回修改 ↩");
+            }
+        });
+
+        // 彈窗按鈕邏輯 (前進下一關或重啟)
+        modalBtn.addEventListener('click', () => {
+            closeModal();
+            
+            // 再次確認當前畫面狀態是否真的過關 (防止玩家在 modal 開啟時刪除程式碼)
+            const isFlexEnabled = window.getComputedStyle(carsLayer).display === 'flex';
+            let currentPassed = true;
+            const cars = carsLayer.children;
+            const slots = targetLayer.children;
+            for (let i = 0; i < cars.length; i++) {
+                const carRect = cars[i].getBoundingClientRect();
+                const slotRect = slots[i].getBoundingClientRect();
+                if (Math.abs((carRect.left + carRect.width/2) - (slotRect.left + slotRect.width/2)) > 8 ||
+                    Math.abs((carRect.top + carRect.height/2) - (slotRect.top + slotRect.height/2)) > 8) {
+                    currentPassed = false;
+                }
+            }
+
+            if (currentPassed && isFlexEnabled) {
+                if (currentLevelIndex < levels.length - 1) {
+                    currentLevelIndex++;
+                    loadLevel(currentLevelIndex);
+                } else {
+                    currentLevelIndex = 0;
+                    loadLevel(currentLevelIndex);
+                }
+            }
+        });
+
+        // 點擊背景可關閉彈窗
+        statusModal.addEventListener('click', (e) => {
+            if (e.target === statusModal) closeModal();
+        });
+
+        // 遊戲初始化
+        window.onload = function() {
+            loadLevel(currentLevelIndex);
+            // 自動 focus 輸入框，提升體驗
+            cssInput.focus();
+        };
+    </script>
+</body>
+</html>
